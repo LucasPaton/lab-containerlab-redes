@@ -8,7 +8,11 @@ SRV="${GITHUB_SERVER_URL:-https://github.com}"
 RUN="$SRV/$REPO/actions/runs/${GITHUB_RUN_ID:-0}"
 SHA="${GITHUB_SHA:-local}"
 CLAB="$(containerlab version 2>/dev/null | sed -nE 's/^ *version: *//p' | head -1)"
-m() { awk -F'\t' -v k="$1" '$1==k {print $2}' out/metrics.tsv 2>/dev/null | head -1; }
+m() { awk -F'\t' -v k="$1" '$1==k {print $2}' out/metrics.tsv 2>/dev/null | head -1 | br; }
+# Número no formato brasileiro: 18507.3 -> 18.507,3
+br() { awk '{ n=$1; if (n !~ /^[0-9]+(\.[0-9]+)?$/) { print; next }
+  split(n, p, "."); i=p[1]; s=""; while (length(i) > 3) { s="." substr(i, length(i)-2) s; i=substr(i, 1, length(i)-3) }
+  print i s (p[2] != "" ? "," p[2] : "") }'; }
 TOTAL=$(grep -c . out/results.tsv 2>/dev/null); TOTAL=${TOTAL:-0}
 OK=$(grep -c $'\tPASS\t' out/results.tsv 2>/dev/null); OK=${OK:-0}
 if [ "$TOTAL" -gt 0 ] && [ "$OK" -eq "$TOTAL" ]; then STATUS=ok; LABEL="Todos os testes passaram"
@@ -29,33 +33,35 @@ cat <<HTML
 <title>Lab de redes com Containerlab · resultados</title>
 <meta name="description" content="Resultado da última execução do laboratório de redes: roteamento, NAT, desempenho e simulação de falhas.">
 <style>
-:root{--bg:#f6f8fa;--fg:#1f2328;--muted:#59636e;--card:#fff;--line:#d1d9e0;--ok:#1a7f37;--okbg:#dafbe1;--bad:#cf222e;--badbg:#ffebe9;--acc:#0969da;--code:#eff2f5}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#9198a1;--card:#151b23;--line:#30363d;--ok:#3fb950;--okbg:#12261e;--bad:#f85149;--badbg:#2d1214;--acc:#4493f8;--code:#1b222c}}
+:root{--bg:#0D1117;--fg:#E6EDF3;--muted:#8B949E;--card:#161B22;--line:#30363D;--ok:#3FB950;--okbg:#12261E;--bad:#F85149;--badbg:#2D1214;--acc:#3FB950;--link:#58A6FF;--code:#11161D;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:920px;margin:0 auto;padding:2.5rem 1.25rem 3rem}
-h1{font-size:1.9rem;margin:0 0 .3rem} h2{font-size:1.15rem;margin:2.4rem 0 .8rem}
-.meta,.u,.k{color:var(--muted)} a{color:var(--acc)}
-.banner{display:flex;align-items:center;gap:.7rem;margin:1.4rem 0;padding:.9rem 1.1rem;border-radius:10px;font-weight:600}
-.banner.ok{background:var(--okbg);color:var(--ok)} .banner.fail{background:var(--badbg);color:var(--bad)}
-.banner b{font-size:1.5rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;display:flex;flex-direction:column}
-.k{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.v{font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums}.u{font-size:.85rem}
-.topo{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:960px;margin:0 auto;padding:48px 24px 64px}
+.eyebrow{margin:0 0 8px;color:var(--acc);font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px} h2{font-size:20px;line-height:1.15;font-weight:600;margin:48px 0 16px}
+.meta,.u,.k{color:var(--muted)} a{color:var(--link)}
+.meta{max-width:65ch}
+.banner{display:flex;align-items:center;gap:16px;margin:24px 0;padding:16px 24px;border-radius:12px;font-weight:600;border:1px solid}
+.banner.ok{background:var(--okbg);color:var(--ok);border-color:#238636} .banner.fail{background:var(--badbg);color:var(--bad);border-color:#DA3633}
+.banner b{font-size:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 24px;display:flex;flex-direction:column;gap:4px}
+.k{font-size:12px;text-transform:uppercase;letter-spacing:1px}.v{font-size:32px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}.u{font-size:14px}
+.topo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .topo svg{width:100%;height:auto;display:block}
-.topo text{fill:var(--fg);font:13px ui-monospace,SFMono-Regular,Consolas,monospace}.topo .t{font:600 15px system-ui,sans-serif}
-.topo rect{fill:var(--code);stroke:var(--line)} .topo line{stroke:var(--acc);stroke-width:2.5}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-td,th{padding:.55rem .8rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top} tr:last-child td{border-bottom:0}
-th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.topo text{fill:var(--fg);font:13px ui-monospace,SFMono-Regular,Consolas,monospace}.topo .t{font:600 15px -apple-system,"Segoe UI",sans-serif}
+.topo rect{fill:var(--code);stroke:var(--acc);stroke-opacity:.6} .topo line{stroke:var(--acc);stroke-width:2.5}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{padding:8px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top} tr:last-child td{border-bottom:0}
+th{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
 code,pre{font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
-.pill{display:inline-block;min-width:3.6rem;text-align:center;padding:.1rem .5rem;border-radius:99px;font-size:.78rem;font-weight:700}
+.pill{display:inline-block;min-width:64px;text-align:center;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
 .PASS{background:var(--okbg);color:var(--ok)} .FAIL{background:var(--badbg);color:var(--bad)}
-details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:.6rem 0}
-summary{cursor:pointer;padding:.65rem .9rem;font-weight:600} pre{margin:0;padding:.8rem .9rem;background:var(--code);overflow-x:auto;border-top:1px solid var(--line)}
-footer{margin-top:2.5rem;font-size:.9rem}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0}
+summary{cursor:pointer;padding:8px 16px;font-weight:600} pre{margin:0;padding:16px;background:var(--code);overflow-x:auto;border-top:1px solid var(--line)}
+footer{margin-top:48px;font-size:14px}
 </style></head><body><main>
+<p class="eyebrow">Redes · Laboratório</p>
 <h1>Lab de redes com Containerlab</h1>
 <p class="meta">Três containers (client, roteador Linux e servidor web) sobem no GitHub Actions a cada push. Esta página mostra a saída real da última execução.</p>
 <div class="banner $STATUS"><b>$OK/$TOTAL</b> $LABEL</div>

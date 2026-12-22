@@ -1,13 +1,28 @@
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Lab Containerlab: roteamento, NAT e falhas testados a cada push"></p>
+
+<p align="center">
+  <a href="https://github.com/LucasPaton/lab-containerlab-redes/actions/workflows/lab.yml"><img src="https://github.com/LucasPaton/lab-containerlab-redes/actions/workflows/lab.yml/badge.svg" alt="lab"></a>
+  <a href="https://containerlab.dev"><img src="https://img.shields.io/badge/Containerlab%200.83.0-0D1117?style=flat-square" alt="Containerlab 0.83.0"></a>
+  <img src="https://img.shields.io/badge/netshoot%20%C2%B7%20nginx-0D1117?style=flat-square&logo=docker&logoColor=3FB950" alt="Docker: netshoot e nginx">
+  <img src="https://img.shields.io/badge/GitHub%20Pages-0D1117?style=flat-square&logo=github&logoColor=3FB950" alt="GitHub Pages">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a%20GPL--2.0-0D1117?style=flat-square" alt="Licença GPL-2.0"></a>
+</p>
+
 # Laboratório de redes com Containerlab
 
-Rede roteada em containers (cliente, roteador Linux com NAT e servidor web), com 11 testes automatizados de roteamento, NAT, desempenho e falhas rodando no GitHub Actions a cada push.
+**Uma rede roteada inteira em containers, com roteamento, NAT, desempenho e falhas provados por 11 testes a cada push.**
+Cliente, roteador Linux com NAT e servidor web sobem no GitHub Actions; o CI publica uma página com a saída real
+dos testes (traceroute, tcpdump com e sem NAT, ping e iperf3).
 
-[![lab](https://github.com/LucasPaton/lab-containerlab-redes/actions/workflows/lab.yml/badge.svg)](https://github.com/LucasPaton/lab-containerlab-redes/actions/workflows/lab.yml)
-[![Containerlab](https://img.shields.io/badge/Containerlab-0.83.0-1f6feb)](https://containerlab.dev)
-[![Docker](https://img.shields.io/badge/Docker-netshoot%20%C2%B7%20nginx-2496ED?logo=docker&logoColor=white)](https://github.com/nicolaka/netshoot)
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--2.0-green)](./LICENSE)
+**[Resultados ao vivo](https://lucaspaton.github.io/lab-containerlab-redes/) · [Plano de endereçamento](#plano-de-endereçamento) · [Como rodar](#como-rodar) · [Guia de estudo](laboratorio.md)**
 
-**[Resultados ao vivo](https://lucaspaton.github.io/lab-containerlab-redes/)**: página gerada pelo CI com a saída real dos testes (traceroute, tcpdump com e sem NAT, ping, iperf3).
+[![Página de resultados do laboratório: 11 de 11 testes aprovados, latência, banda e topologia](docs/resultados-pages.png)](https://lucaspaton.github.io/lab-containerlab-redes/)
+
+## Visão geral
+
+Laboratório prático de **análise de tráfego e protocolos de rede**. O Containerlab sobe três containers ligados por links virtuais (pares veth), e o roteador é um Linux comum, com `ip_forward` e `iptables`. Dá para estudar camadas 2 a 4, roteamento, NAT e troubleshooting sem nenhum equipamento físico.
+
+Tudo o que o guia ensina e tem resultado verificável é conferido por um script no CI. A cada push na `main`, a página de resultados é atualizada com as saídas reais.
 
 ```mermaid
 flowchart LR
@@ -15,13 +30,7 @@ flowchart LR
   R -- "10.0.2.0/24" --- S["server · nginx<br/>eth1 10.0.2.10/24"]
 ```
 
-## Sobre
-
-Laboratório prático de **análise de tráfego e protocolos de rede**. O Containerlab sobe três containers ligados por links virtuais (pares veth), e o roteador é um Linux comum, com `ip_forward` e `iptables`. Dá para estudar camadas 2 a 4, roteamento, NAT e troubleshooting sem nenhum equipamento físico.
-
-Tudo o que o guia ensina e tem resultado verificável é conferido por um script no CI. A cada push na `main`, a página de resultados é atualizada com as saídas reais.
-
-## O que o laboratório demonstra
+## O que o projeto demonstra
 
 - **Roteamento** entre duas redes, com rota padrão no client, rota estática de volta no server e `traceroute` passando pelo roteador.
 - **NAT (MASQUERADE)** no r1: o `tcpdump` mostra a origem dos pacotes antes e depois da tradução.
@@ -29,7 +38,9 @@ Tudo o que o guia ensina e tem resultado verificável é conferido por um script
 - **Simulação de falhas** com recuperação: queda de link e máscara de rede errada.
 - **Ferramentas de diagnóstico**: `tcpdump`, `ping`, `traceroute`, `ip route get`, `iperf3`, `netcat`, `dig` e `curl`.
 
-## Plano de endereçamento
+## Arquitetura
+
+### Plano de endereçamento
 
 | Rede | Prefixo | Link (Containerlab) | Gateway | Uso |
 |---|---|---|---|---|
@@ -46,7 +57,7 @@ Tudo o que o guia ensina e tem resultado verificável é conferido por um script
 
 O `server` é um nginx enxuto (busybox), sem `tcpdump` nem `iperf3`, por isso as capturas e a medição de banda usam o r1.
 
-## Como o roteamento e o NAT são configurados
+### Como o roteamento e o NAT são configurados
 
 A topologia inteira está em [`topologia.yml`](./topologia.yml). Cada nó roda comandos `exec` logo depois de subir; não há imagem customizada:
 
@@ -72,7 +83,52 @@ iptables -t nat -D POSTROUTING -o eth2 -j MASQUERADE   # desliga
 
 Como o server já tem rota de volta, o NAT aqui é didático: a conectividade funciona com ou sem ele, e o que muda é a origem que o server enxerga.
 
-## Testes automatizados
+### Estrutura do projeto
+
+```
+topologia.yml              definição dos 3 nós, endereços, rotas e 2 links
+tests/smoke.sh             11 testes: roteamento, NAT, desempenho e falhas
+tests/report.sh            gera a página de resultados a partir de out/
+.github/workflows/lab.yml  CI: deploy, testes, artefato e GitHub Pages
+laboratorio.md             guia de estudo completo
+quick-reference.md         comandos principais
+```
+
+## Como rodar
+
+Pré-requisitos: Linux ou WSL2, Docker e um usuário com `sudo` ([instalação do Containerlab](https://containerlab.dev/install/)).
+
+```bash
+# Docker e Containerlab
+curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER   # depois, saia e entre na sessão
+bash -c "$(curl -sL https://get.containerlab.dev)"
+
+# Laboratório
+git clone https://github.com/LucasPaton/lab-containerlab-redes.git
+cd lab-containerlab-redes
+sudo containerlab deploy -t topologia.yml --reconfigure
+bash tests/smoke.sh            # testes (resultado em out/)
+bash tests/report.sh           # página em site/index.html
+sudo containerlab destroy -t topologia.yml --cleanup
+```
+
+Os containers se chamam `clab-lab-containerlab-redes-<nó>`, por exemplo `docker exec -it clab-lab-containerlab-redes-r1 sh`.
+
+### Guia de estudo
+
+O [`laboratorio.md`](./laboratorio.md) traz os experimentos passo a passo, com o resultado esperado de cada um. O [`quick-reference.md`](./quick-reference.md) reúne os comandos principais.
+
+| # | Seção | Conteúdo |
+|---|---|---|
+| 1 | [Configuração inicial](./laboratorio.md#1-configuração-inicial) | Subir a topologia, IPs, MACs, ping |
+| 2 | [Captura de pacotes](./laboratorio.md#2-captura-de-pacotes) | `tcpdump` em tempo real e em `.pcap` |
+| 3 | [Análise de protocolos](./laboratorio.md#3-análise-de-tráfego-e-protocolos) | Camadas 2, 3 e 4: MAC, TTL, ICMP |
+| 4 | [Roteamento](./laboratorio.md#4-roteamento-entre-redes) | `ip_forward`, `ip route`, `traceroute` |
+| 5 | [NAT](./laboratorio.md#5-nat) | MASQUERADE e captura com e sem NAT |
+| 6 | [Testes avançados](./laboratorio.md#6-testes-avançados) | `iperf3`, `netcat`, `curl`, `dig` |
+| 7 | [Simulação de falhas](./laboratorio.md#7-simulação-de-falhas) | Link down e máscara errada |
+
+## Testes e CI
 
 O workflow [`lab.yml`](.github/workflows/lab.yml) instala o Containerlab, sobe a topologia e roda [`tests/smoke.sh`](tests/smoke.sh). Cada teste grava uma linha `id  PASS|FAIL  descrição` em `out/results.tsv`; as métricas vão para `out/metrics.tsv` e as saídas brutas para `out/*.txt`.
 
@@ -125,7 +181,7 @@ sequenceDiagram
 - Os passos de relatório, artefato e Pages usam `!cancelled()`: se um teste falhar, a página é publicada mesmo assim, mostrando o que falhou.
 - `concurrency` agrupa por ref com `cancel-in-progress: false`: um push novo espera a execução anterior terminar em vez de cancelá-la.
 
-## Detalhes de implementação
+### Detalhes de implementação
 
 - **Helper único de checagem**: todo teste passa por `check id descrição comando...`, que roda o comando, descarta a saída e grava PASS/FAIL. O teste negativo usa `fails()`, que inverte o resultado do ping.
 
@@ -142,57 +198,12 @@ fails() { bash -c "! $D exec $P-client ping -c 2 -W 1 $1"; }
 - **Docker com ou sem sudo**: o script testa se `/var/run/docker.sock` é gravável e usa `sudo docker` só quando precisa.
 - **Página estática sem dependências**: `report.sh` gera HTML com `printf` e heredoc, escapando `&`, `<` e `>` das saídas com `sed` antes de colocar em `<pre>`.
 
-## Segurança do pipeline
+### Segurança do pipeline
 
 - `permissions: contents: read` no workflow; `pages: write` e `id-token: write` só no job `deploy`.
 - `actions/checkout` com `persist-credentials: false`: o token não fica no `.git` enquanto os testes rodam.
 - Versão do Containerlab fixada (`-v 0.83.0`) no instalador.
 - Os containers não expõem portas no host; tudo roda dentro do runner e é destruído no fim (`if: always()`).
-
-## Como rodar
-
-Pré-requisitos: Linux ou WSL2, Docker e um usuário com `sudo` ([instalação do Containerlab](https://containerlab.dev/install/)).
-
-```bash
-# Docker e Containerlab
-curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER   # depois, saia e entre na sessão
-bash -c "$(curl -sL https://get.containerlab.dev)"
-
-# Laboratório
-git clone https://github.com/LucasPaton/lab-containerlab-redes.git
-cd lab-containerlab-redes
-sudo containerlab deploy -t topologia.yml --reconfigure
-bash tests/smoke.sh            # testes (resultado em out/)
-bash tests/report.sh           # página em site/index.html
-sudo containerlab destroy -t topologia.yml --cleanup
-```
-
-Os containers se chamam `clab-lab-containerlab-redes-<nó>`, por exemplo `docker exec -it clab-lab-containerlab-redes-r1 sh`.
-
-## Guia de estudo
-
-O [`laboratorio.md`](./laboratorio.md) traz os experimentos passo a passo, com o resultado esperado de cada um. O [`quick-reference.md`](./quick-reference.md) reúne os comandos principais.
-
-| # | Seção | Conteúdo |
-|---|---|---|
-| 1 | [Configuração inicial](./laboratorio.md#1-configuração-inicial) | Subir a topologia, IPs, MACs, ping |
-| 2 | [Captura de pacotes](./laboratorio.md#2-captura-de-pacotes) | `tcpdump` em tempo real e em `.pcap` |
-| 3 | [Análise de protocolos](./laboratorio.md#3-análise-de-tráfego-e-protocolos) | Camadas 2, 3 e 4: MAC, TTL, ICMP |
-| 4 | [Roteamento](./laboratorio.md#4-roteamento-entre-redes) | `ip_forward`, `ip route`, `traceroute` |
-| 5 | [NAT](./laboratorio.md#5-nat) | MASQUERADE e captura com e sem NAT |
-| 6 | [Testes avançados](./laboratorio.md#6-testes-avançados) | `iperf3`, `netcat`, `curl`, `dig` |
-| 7 | [Simulação de falhas](./laboratorio.md#7-simulação-de-falhas) | Link down e máscara errada |
-
-## Estrutura do projeto
-
-```
-topologia.yml              definição dos 3 nós, endereços, rotas e 2 links
-tests/smoke.sh             11 testes: roteamento, NAT, desempenho e falhas
-tests/report.sh            gera a página de resultados a partir de out/
-.github/workflows/lab.yml  CI: deploy, testes, artefato e GitHub Pages
-laboratorio.md             guia de estudo completo
-quick-reference.md         comandos principais
-```
 
 ## Decisões técnicas
 
@@ -202,12 +213,11 @@ quick-reference.md         comandos principais
 - **Falhas e NAT aplicados em tempo de execução** e desfeitos no `trap`, em vez de topologias separadas: um deploy só cobre todos os cenários. Custo: os testes são sequenciais e dependem da ordem.
 - **Publicar a página mesmo com falha**: a página mostra o estado real da última execução, inclusive o vermelho.
 
-## Limitações conhecidas
+## Limitações e próximos passos
 
 - A sincronização da captura usa `sleep 2`; num runner muito lento o `tcpdump` pode não estar pronto e o teste de NAT falhar sem motivo de rede.
 - O `iperf3` mede client → r1 sobre veth, dentro da mesma máquina. O número serve para comparar execuções, não representa um link real.
 - Só IPv4 e um único salto roteado; não há roteamento dinâmico (OSPF/BGP), VLAN nem firewall de filtragem.
-- `site/` não está no `.gitignore`; rodar `report.sh` localmente deixa a pasta como arquivo não rastreado.
 
 ## Autor
 
